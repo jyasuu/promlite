@@ -20,9 +20,14 @@ It lists every panel query the engine cannot evaluate.
 
 ## Supported PromQL
 Selectors, offset; rate irate increase delta, *_over_time; sum avg min max count topk bottomk (by/without);
-arithmetic, comparison, set operators, on/ignoring, group_left/right; scalar vector time abs ceil floor round clamp_min clamp_max.
+arithmetic, comparison, set operators, on/ignoring, group_left/right; scalar vector time abs ceil floor round clamp_min clamp_max histogram_quantile (classic buckets) label_replace label_join.
 
-Not supported: subqueries, @, histogram_quantile, label_replace, recording rules, alerting, persistence.
+Not supported: subqueries, @, native histograms, recording rules, alerting, persistence.
 
 ![overview](docs/overview.png)
 ![detail](docs/detail.png)
+
+## Latency dashboards (ASP.NET Core)
+Provisioned from dotnet/aspire. Point a target at your app, or try them with `python3 tools/fake_aspnet.py` and a target on port 8099.
+
+![latency](docs/latency.png)

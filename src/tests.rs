@@ -64,3 +64,16 @@ fn series_limit() {
     db.trim(100);
     assert_eq!(db.series_count, 0);
 }
+
+#[test]
+fn quantile_and_labels() {
+    let mut db = Db::default();
+    for (le, n) in [("0.1", 10), ("0.5", 90), ("+Inf", 100)] {
+        db.append(parse_line(&format!("h_bucket{{le=\"{le}\",a=\"x\"}} {n}")).unwrap().0, 1000, n as f64);
+    }
+    let run = |s: &str| match eval::eval(&db, &eval::parse(s).unwrap(), 1000).unwrap() { Val::Vector(v) => v, _ => panic!() };
+    assert!((run("histogram_quantile(0.5, h_bucket)")[0].1 - 0.3).abs() < 1e-9);
+    assert_eq!(run("histogram_quantile(0.99, h_bucket)")[0].1, 0.5);
+    assert_eq!(run(r#"label_replace(h_bucket{le="0.1"}, "b", "p/$1", "a", "(.*)")"#)[0].0["b"], "p/x");
+    assert_eq!(run(r#"label_join(h_bucket{le="0.1"}, "j", "-", "a", "le")"#)[0].0["j"], "x-0.1");
+}

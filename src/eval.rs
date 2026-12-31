@@ -107,7 +107,7 @@ fn range_fn(name: &str, w: &[(i64, f64)], t: i64, range: i64) -> Option<f64> {
 pub fn parse(q: &str) -> Result<Expr> { parser::parse(q).map_err(|e| anyhow!(e)) }
 
 const RANGE_FNS: &[&str] = &["rate", "irate", "increase", "delta", "avg_over_time", "sum_over_time", "max_over_time", "min_over_time", "count_over_time"];
-const FNS: &[&str] = &["time", "vector", "scalar", "abs", "ceil", "floor", "round", "clamp_min", "clamp_max"];
+const FNS: &[&str] = &["time", "vector", "scalar", "abs", "ceil", "floor", "round", "clamp_min", "clamp_max", "histogram_quantile", "label_replace", "label_join"];
 const AGGS: &[&str] = &["sum", "avg", "min", "max", "count", "topk", "bottomk"];
 const OPS: &[&str] = &["+", "-", "*", "/", "%", "^", "==", "!=", ">", "<", ">=", "<=", "and", "or", "unless"];
 
@@ -209,8 +209,68 @@ fn call(db: &Db, c: &parser::Call, t: i64) -> Result<Val> {
         "round" => map(&f64::round),
         "clamp_min" => { let m = scalar(db, arg(1)?, t)?; map(&|v| v.max(m)) }
         "clamp_max" => { let m = scalar(db, arg(1)?, t)?; map(&|v| v.min(m)) }
+        "histogram_quantile" => {
+            let q = scalar(db, arg(0)?, t)?;
+            Ok(Val::Vector(histogram_quantile(q, vector(db, arg(1)?, t)?)))
+        }
+        "label_replace" | "label_join" => {
+            let text = |i: usize| -> Result<String> {
+                match eval(db, arg(i)?, t)? { Val::Str(s) => Ok(s), _ => bail!("{name}: expected string") }
+            };
+            let mut v = vector(db, arg(0)?, t)?;
+            let dst = text(1)?;
+            let set = |l: &mut Labels, value: String| {
+                if value.is_empty() { l.remove(&dst); } else { l.insert(dst.clone(), value); }
+            };
+            if name == "label_replace" {
+                let (repl, src, re) = (text(2)?, text(3)?, Regex::new(&format!("^(?s:{})$", text(4)?))?);
+                for (l, _) in &mut v {
+                    let value = l.get(&src).cloned().unwrap_or_default();
+                    if let Some(c) = re.captures(&value) {
+                        let mut out = String::new();
+                        c.expand(&repl, &mut out);
+                        set(l, out);
+                    }
+                }
+            } else {
+                let sep = text(2)?;
+                let sources = (3..args.len()).map(text).collect::<Result<Vec<_>>>()?;
+                for (l, _) in &mut v {
+                    let value = sources.iter().map(|s| l.get(s).map(String::as_str).unwrap_or("")).collect::<Vec<_>>().join(&sep);
+                    set(l, value);
+                }
+            }
+            Ok(Val::Vector(v))
+        }
         _ => bail!("unsupported function {name}"),
     }
+}
+
+/// Classic (le-bucketed) histogram quantile with linear interpolation.
+fn histogram_quantile(q: f64, v: Vector) -> Vector {
+    let mut groups: BTreeMap<Labels, Vec<(f64, f64)>> = BTreeMap::new();
+    for (mut l, count) in v {
+        let Some(le) = l.remove("le").and_then(|x| x.parse::<f64>().ok()) else { continue };
+        groups.entry(drop_name(l)).or_default().push((le, count));
+    }
+    groups.into_iter().map(|(l, mut b)| {
+        b.sort_by(|a, c| a.0.total_cmp(&c.0));
+        for i in 1..b.len() { b[i].1 = b[i].1.max(b[i - 1].1); }
+        (l, bucket_quantile(q, &b))
+    }).collect()
+}
+
+fn bucket_quantile(q: f64, b: &[(f64, f64)]) -> f64 {
+    if q < 0.0 { return f64::NEG_INFINITY; }
+    if q > 1.0 { return f64::INFINITY; }
+    let Some(&(top, total)) = b.last() else { return f64::NAN };
+    if q.is_nan() || top != f64::INFINITY || b.len() < 2 || total == 0.0 { return f64::NAN; }
+    let rank = q * total;
+    let i = b[..b.len() - 1].iter().position(|x| x.1 >= rank && x.1 > 0.0).unwrap_or(b.len() - 1);
+    if i == b.len() - 1 { return b[b.len() - 2].0; }
+    if i == 0 && b[0].0 <= 0.0 { return b[0].0; }
+    let (lower, below) = if i == 0 { (0.0, 0.0) } else { b[i - 1] };
+    lower + (b[i].0 - lower) * (rank - below) / (b[i].1 - below)
 }
 
 /// Reduce a label set to the matching / grouping key.

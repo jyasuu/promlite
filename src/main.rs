@@ -31,7 +31,7 @@ async fn main() -> Result<()> {
         }
         ["dashboard", source, out, rest @ ..] => {
             let d = dashboard::prepare(dashboard::load(source).await?, rest.first().copied().unwrap_or("promlite"))?;
-            let vars = [("job", "node"), ("node", "localhost:9100"), ("nodename", "host")];
+            let vars = [("job", "node"), ("node", "localhost:9100"), ("nodename", "host"), ("instance", ".*"), ("route", "/"), ("method", "GET")];
             let (ok, bad) = dashboard::check(&d, &tsdb::Db::default(), &vars);
             std::fs::write(out, serde_json::to_string_pretty(&d)?)?;
             println!("{} queries supported, {} unsupported", ok.len(), bad.len());
