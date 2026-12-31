@@ -1,0 +1,3 @@
+apiVersion: 1
+datasources:
+  - {name: promlite, uid: promlite, type: prometheus, access: proxy, url: "http://promlite:9090", isDefault: true, jsonData: {timeInterval: 15s}}

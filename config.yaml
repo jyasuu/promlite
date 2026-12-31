@@ -1,0 +1,6 @@
+listen: 0.0.0.0:9090
+scrape_interval_secs: 15
+retention_secs: 21600
+targets:
+  - job: node
+    url: http://localhost:9100/metrics
