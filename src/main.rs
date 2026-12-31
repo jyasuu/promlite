@@ -21,7 +21,7 @@ async fn main() -> Result<()> {
         ["serve", rest @ ..] => {
             let path = rest.first().copied().unwrap_or("config.yaml");
             let cfg: scrape::Config = serde_yaml::from_str(&std::fs::read_to_string(path).with_context(|| path.to_string())?)?;
-            let db = Arc::new(RwLock::new(tsdb::Db::default()));
+            let db = Arc::new(RwLock::new(tsdb::Db { max_series: cfg.max_series, ..Default::default() }));
             for t in cfg.targets {
                 tokio::spawn(scrape::run(db.clone(), t, cfg.scrape_interval_secs, cfg.retention_secs));
             }

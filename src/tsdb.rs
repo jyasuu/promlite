@@ -10,13 +10,30 @@ pub struct Series { pub labels: Arc<Labels>, pub samples: VecDeque<(i64, f64)> }
 
 /// In-memory store indexed by metric name. Timestamps are milliseconds.
 #[derive(Default)]
-pub struct Db { pub metrics: HashMap<String, HashMap<Arc<Labels>, Series>> }
+pub struct Db {
+    pub metrics: HashMap<String, HashMap<Arc<Labels>, Series>>,
+    /// 0 means unlimited.
+    pub max_series: usize,
+    pub series_count: usize,
+    pub rejected: u64,
+}
 
 impl Db {
-    pub fn append(&mut self, labels: Labels, t: i64, v: f64) {
+    pub fn append(&mut self, labels: Labels, t: i64, v: f64) { self.insert(labels, t, v, true) }
+
+    /// Append, ignoring the series limit (scrape health metrics).
+    pub fn append_unlimited(&mut self, labels: Labels, t: i64, v: f64) { self.insert(labels, t, v, false) }
+
+    fn insert(&mut self, labels: Labels, t: i64, v: f64, limited: bool) {
         let name = labels.get("__name__").cloned().unwrap_or_default();
         let m = self.metrics.entry(name).or_default();
         if !m.contains_key(&labels) {
+            if is_stale(v) { return; }
+            if limited && self.max_series > 0 && self.series_count >= self.max_series {
+                self.rejected += 1;
+                return;
+            }
+            self.series_count += 1;
             let l = Arc::new(labels.clone());
             m.insert(l.clone(), Series { labels: l, samples: VecDeque::new() });
         }
@@ -32,6 +49,7 @@ impl Db {
             });
             !m.is_empty()
         });
+        self.series_count = self.metrics.values().map(HashMap::len).sum();
     }
 
     pub fn series(&self) -> impl Iterator<Item = &Series> { self.metrics.values().flat_map(|m| m.values()) }

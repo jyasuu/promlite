@@ -7,10 +7,10 @@ pub struct Target { pub job: String, pub url: String, #[serde(default)] pub labe
 
 #[derive(Deserialize)]
 #[serde(default)]
-pub struct Config { pub listen: String, pub scrape_interval_secs: u64, pub retention_secs: u64, pub targets: Vec<Target> }
+pub struct Config { pub listen: String, pub scrape_interval_secs: u64, pub retention_secs: u64, pub max_series: usize, pub targets: Vec<Target> }
 
 impl Default for Config {
-    fn default() -> Self { Config { listen: "0.0.0.0:9090".into(), scrape_interval_secs: 15, retention_secs: 21_600, targets: vec![] } }
+    fn default() -> Self { Config { listen: "0.0.0.0:9090".into(), scrape_interval_secs: 15, retention_secs: 21_600, max_series: 50_000, targets: vec![] } }
 }
 
 /// Parse one line of the text exposition format.
@@ -73,7 +73,7 @@ pub async fn run(db: Arc<RwLock<Db>>, target: Target, interval: u64, retention: 
         for (name, v) in [("up", up), ("scrape_duration_seconds", start.elapsed().as_secs_f64()), ("scrape_samples_scraped", count)] {
             let mut l = base.clone();
             l.insert("__name__".into(), name.into());
-            db.append(l, t, v);
+            db.append_unlimited(l, t, v);
         }
         db.trim(t - retention as i64 * 1000);
         previous = current;

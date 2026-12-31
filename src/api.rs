@@ -3,9 +3,29 @@ use anyhow::{anyhow, bail, Result};
 use axum::{extract::{Path, RawQuery, State}, http::StatusCode, routing::{any, get}, Json, Router};
 use promql_parser::parser::Expr;
 use serde_json::{json, Value};
-use std::{collections::{BTreeMap, BTreeSet}, sync::{Arc, RwLock}};
+use std::{collections::{BTreeMap, BTreeSet}, sync::{atomic::{AtomicU64, Ordering::Relaxed}, Arc, RwLock}, time::Instant};
 
 type Shared = Arc<RwLock<Db>>;
+
+static QUERIES: AtomicU64 = AtomicU64::new(0);
+static QUERY_MICROS: AtomicU64 = AtomicU64::new(0);
+
+fn timed(f: fn(&Db, &Params) -> Result<Value>, db: &Db, p: &Params) -> Result<Value> {
+    let start = Instant::now();
+    let r = f(db, p);
+    QUERIES.fetch_add(1, Relaxed);
+    QUERY_MICROS.fetch_add(start.elapsed().as_micros() as u64, Relaxed);
+    r
+}
+
+async fn metrics(State(db): State<Shared>) -> String {
+    let db = db.read().expect("db lock");
+    let samples: usize = db.series().map(|s| s.samples.len()).sum();
+    format!(
+        "promlite_series {}\npromlite_series_limit {}\npromlite_samples {samples}\npromlite_series_rejected_total {}\npromlite_query_duration_seconds_count {}\npromlite_query_duration_seconds_sum {}\n",
+        db.series_count, db.max_series, db.rejected, QUERIES.load(Relaxed), QUERY_MICROS.load(Relaxed) as f64 / 1e6,
+    )
+}
 type Reply = (StatusCode, Json<Value>);
 
 struct Params(Vec<(String, String)>);
@@ -90,8 +110,8 @@ macro_rules! handler {
 
 pub fn router(db: Shared) -> Router {
     Router::new()
-        .route("/api/v1/query", handler!(instant))
-        .route("/api/v1/query_range", handler!(range))
+        .route("/api/v1/query", handler!(|db: &Db, p: &Params| timed(instant, db, p)))
+        .route("/api/v1/query_range", handler!(|db: &Db, p: &Params| timed(range, db, p)))
         .route("/api/v1/series", handler!(|db: &Db, p: &Params| Ok(json!(matching(db, p)?.iter().map(|l| (**l).clone()).collect::<Vec<_>>()))))
         .route("/api/v1/labels", handler!(|db: &Db, p: &Params| Ok(json!(matching(db, p)?.iter().flat_map(|l| l.keys().cloned()).collect::<BTreeSet<_>>()))))
         .route("/api/v1/label/{name}/values", get(|Path(name): Path<String>, State(db): State<Shared>, RawQuery(q): RawQuery| async move {
@@ -101,6 +121,7 @@ pub fn router(db: Shared) -> Router {
         }))
         .route("/api/v1/metadata", handler!(|_: &Db, _: &Params| Ok(json!({}))))
         .route("/api/v1/status/buildinfo", handler!(|_: &Db, _: &Params| Ok(json!({"version": "2.50.0", "revision": "promlite"}))))
+        .route("/metrics", get(metrics))
         .route("/-/healthy", get(|| async { "ok" }))
         .with_state(db)
 }

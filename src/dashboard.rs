@@ -50,7 +50,7 @@ pub fn check(d: &Value, db: &Db, vars: &[(&str, &str)]) -> (Vec<(String, String,
     let (mut ok, mut bad) = (Vec::new(), Vec::new());
     for (title, q) in qs {
         let q = interpolate(q, vars);
-        match eval::parse(&q).and_then(|e| eval::eval(db, &e, crate::scrape::now_ms())) {
+        match eval::parse(&q).and_then(|e| { eval::validate(&e)?; eval::eval(db, &e, crate::scrape::now_ms()) }) {
             Ok(eval::Val::Vector(v)) => ok.push((title.into(), q, v.len())),
             Ok(_) => ok.push((title.into(), q, 1)),
             Err(e) => bad.push(format!("{title}: {e}: {q}")),

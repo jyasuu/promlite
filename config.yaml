@@ -1,6 +1,9 @@
 listen: 0.0.0.0:9090
 scrape_interval_secs: 15
 retention_secs: 21600
+max_series: 50000
 targets:
+  - job: promlite
+    url: http://localhost:9090/metrics
   - job: node
     url: http://localhost:9100/metrics

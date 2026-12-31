@@ -42,3 +42,25 @@ fn filters_and_offset() {
     assert_eq!(q("c offset 1m")[0].1.rem_euclid(15.0), 0.0);
     assert!(eval::eval(&db(), &eval::parse("deriv(c[1m])").unwrap(), 0).is_err());
 }
+
+#[test]
+fn validate_without_data() {
+    for bad in ["quantile(0.9, c)", "stddev(c)", "count_values(\"v\", c)", "c atan2 c", "deriv(c[1m])"] {
+        assert!(eval::validate(&eval::parse(bad).unwrap()).is_err(), "{bad}");
+    }
+    assert!(eval::validate(&eval::parse("topk(1, sum by (cpu) (rate(c[1m])))").unwrap()).is_ok());
+}
+
+#[test]
+fn series_limit() {
+    let mut db = Db { max_series: 1, ..Default::default() };
+    for (i, line) in ["a 1", "b 1"].iter().enumerate() {
+        db.append(parse_line(line).unwrap().0, i as i64, 1.0);
+    }
+    assert_eq!((db.series_count, db.rejected), (1, 1));
+    db.append(parse_line("a 1").unwrap().0, 5, 2.0);
+    db.append_unlimited(parse_line("up 1").unwrap().0, 5, 1.0);
+    assert_eq!(db.series_count, 2);
+    db.trim(100);
+    assert_eq!(db.series_count, 0);
+}

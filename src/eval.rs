@@ -106,6 +106,48 @@ fn range_fn(name: &str, w: &[(i64, f64)], t: i64, range: i64) -> Option<f64> {
 
 pub fn parse(q: &str) -> Result<Expr> { parser::parse(q).map_err(|e| anyhow!(e)) }
 
+const RANGE_FNS: &[&str] = &["rate", "irate", "increase", "delta", "avg_over_time", "sum_over_time", "max_over_time", "min_over_time", "count_over_time"];
+const FNS: &[&str] = &["time", "vector", "scalar", "abs", "ceil", "floor", "round", "clamp_min", "clamp_max"];
+const AGGS: &[&str] = &["sum", "avg", "min", "max", "count", "topk", "bottomk"];
+const OPS: &[&str] = &["+", "-", "*", "/", "%", "^", "==", "!=", ">", "<", ">=", "<=", "and", "or", "unless"];
+
+/// Reject unsupported constructs without needing any data.
+pub fn validate(e: &Expr) -> Result<()> {
+    match e {
+        Expr::NumberLiteral(_) | Expr::StringLiteral(_) => {}
+        Expr::Paren(p) => validate(&p.expr)?,
+        Expr::Unary(u) => validate(&u.expr)?,
+        Expr::VectorSelector(vs) => { Sel::new(vs)?; }
+        Expr::Aggregate(a) => {
+            let op = a.op.to_string();
+            if !AGGS.contains(&op.as_str()) { bail!("unsupported aggregation {op}"); }
+            validate(&a.expr)?;
+            if let Some(p) = &a.param { validate(p)?; }
+        }
+        Expr::Binary(b) => {
+            let op = b.op.to_string();
+            if !OPS.contains(&op.as_str()) { bail!("unsupported operator {op}"); }
+            validate(&b.lhs)?;
+            validate(&b.rhs)?;
+        }
+        Expr::Call(c) => {
+            let name = c.func.name;
+            if RANGE_FNS.contains(&name) {
+                match c.args.args.first().map(|a| a.as_ref()) {
+                    Some(Expr::MatrixSelector(m)) => { Sel::new(&m.vs)?; }
+                    _ => bail!("{name} needs a range selector"),
+                }
+            } else if FNS.contains(&name) {
+                for a in &c.args.args { validate(a)?; }
+            } else {
+                bail!("unsupported function {name}");
+            }
+        }
+        _ => bail!("unsupported expression: subquery or bare range selector"),
+    }
+    Ok(())
+}
+
 pub fn eval(db: &Db, e: &Expr, t: i64) -> Result<Val> {
     Ok(match e {
         Expr::NumberLiteral(n) => Val::Scalar(n.val),
