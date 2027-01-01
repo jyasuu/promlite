@@ -3,6 +3,7 @@ mod dashboard;
 mod eval;
 mod scrape;
 mod tsdb;
+mod ui;
 #[cfg(test)]
 mod tests;
 
@@ -27,7 +28,7 @@ async fn main() -> Result<()> {
             }
             let listener = tokio::net::TcpListener::bind(&cfg.listen).await?;
             eprintln!("promlite listening on {}", cfg.listen);
-            axum::serve(listener, api::router(db)).await?;
+            axum::serve(listener, api::router(db).merge(ui::router(cfg.dashboards_dir.into()))).await?;
         }
         ["dashboard", source, out, rest @ ..] => {
             let d = dashboard::prepare(dashboard::load(source).await?, rest.first().copied().unwrap_or("promlite"))?;
@@ -36,6 +37,9 @@ async fn main() -> Result<()> {
             std::fs::write(out, serde_json::to_string_pretty(&d)?)?;
             println!("{} queries supported, {} unsupported", ok.len(), bad.len());
             bad.iter().for_each(|b| println!("  {b}"));
+            let panels = dashboard::unsupported(&d);
+            println!("{} unsupported panel features", panels.len());
+            panels.iter().for_each(|p| println!("  {p}"));
         }
         _ => bail!(USAGE),
     }

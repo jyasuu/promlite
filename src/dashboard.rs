@@ -58,3 +58,28 @@ pub fn check(d: &Value, db: &Db, vars: &[(&str, &str)]) -> (Vec<(String, String,
     }
     (ok, bad)
 }
+
+const PANELS: &[&str] = &["row", "timeseries", "stat", "gauge", "bargauge", "table", "piechart", "heatmap"];
+const TRANSFORMS: &[&str] = &["organize", "merge", "seriesToColumns", "joinByField", "renameByRegex", "filterFieldsByName", "reduce"];
+
+/// Panels the built-in UI cannot render faithfully.
+pub fn unsupported(d: &Value) -> Vec<String> {
+    fn walk(panels: &Value, out: &mut Vec<String>) {
+        for p in panels.as_array().into_iter().flatten() {
+            let (title, kind) = (p["title"].as_str().unwrap_or(""), p["type"].as_str().unwrap_or(""));
+            if !PANELS.contains(&kind) { out.push(format!("{title}: panel type {kind}")); }
+            for t in p["transformations"].as_array().into_iter().flatten() {
+                let id = t["id"].as_str().unwrap_or("");
+                if !TRANSFORMS.contains(&id) { out.push(format!("{title}: transformation {id}")); }
+            }
+            let targets = p["targets"].as_array().map(Vec::as_slice).unwrap_or_default();
+            if kind != "row" && !targets.is_empty() && targets.iter().all(|t| t["expr"].is_null()) {
+                out.push(format!("{title}: not a Prometheus query"));
+            }
+            walk(&p["panels"], out);
+        }
+    }
+    let mut out = Vec::new();
+    walk(&d["panels"], &mut out);
+    out
+}

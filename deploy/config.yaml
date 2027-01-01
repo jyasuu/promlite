@@ -2,6 +2,7 @@ listen: 0.0.0.0:9090
 scrape_interval_secs: 15
 retention_secs: 21600
 max_series: 50000
+dashboards_dir: /etc/dashboards
 targets:
   - job: promlite
     url: http://promlite:9090/metrics

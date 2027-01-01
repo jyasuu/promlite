@@ -4,7 +4,12 @@ In-memory, Prometheus-compatible server that scrapes exporters and serves Grafan
 
 ## Run
     docker compose up --build
-Open http://localhost:3000/d/rYdddlPWk (Node Exporter Full, gallery ID 1860).
+Open http://localhost:9090/ for the built-in UI (dashboards from `dashboards_dir`).
+Grafana is optional: `docker compose --profile grafana up --build`, then http://localhost:3000.
+
+The UI covers timeseries, stat, gauge, bargauge, table, piechart and heatmap panels, with the
+organize, merge, seriesToColumns, renameByRegex, filterFieldsByName and reduce transformations. Old `graph` panels are not supported. Variables are single-select (or All);
+no editing, annotations, alerting or login.
 
 Without Docker:
 
@@ -31,3 +36,11 @@ Not supported: subqueries, @, native histograms, recording rules, alerting, pers
 Provisioned from dotnet/aspire. Point a target at your app, or try them with `python3 tools/fake_aspnet.py` and a target on port 8099.
 
 ![latency](docs/latency.png)
+
+## Built-in UI
+![node](docs/ui-node.png)
+![latency](docs/ui-latency.png)
+
+## Try a dashboard with synthetic data
+    python3 tools/fake_dashboard.py 8098 path/to/name.json
+then add a target `http://127.0.0.1:8098/name/0` to the config.

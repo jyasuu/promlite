@@ -1,0 +1,24 @@
+:root{color-scheme:dark}
+body{margin:0;background:#111217;color:#ccccdc;font:12px system-ui,sans-serif}
+header{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;align-items:center}.gap{flex:1}
+select,button{background:#181b1f;color:inherit;border:1px solid #34363d;border-radius:3px;padding:5px 7px}
+label{margin-right:8px}main{padding:0 14px 30px}
+h2{font-size:14px;font-weight:500;margin:10px 0 6px;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));grid-auto-rows:30px;gap:8px}
+.panel{background:#181b1f;border:1px solid #2a2c33;border-radius:4px;display:flex;flex-direction:column;min-width:0;overflow:hidden}
+.panel h3{font-size:12px;margin:0;padding:6px 8px}.body{flex:1;min-height:0;display:flex;flex-direction:column;padding:0 6px 4px}
+.chart{flex:1;min-height:0}.legend{max-height:35%;overflow:auto}.legend table,.data{width:100%;border-collapse:collapse}
+.legend td,.legend th,.data td,.data th{padding:2px 6px;text-align:right;white-space:nowrap}
+.legend td:first-child,.legend th:first-child,.data td:first-child,.data th:first-child{text-align:left;white-space:normal}
+.legend tr{cursor:pointer}.off{opacity:.35}i.key{display:inline-block;width:10px;height:3px;margin:0 5px 2px 0}
+.tiles{flex:1;display:flex;flex-wrap:wrap;gap:6px;min-height:0;overflow:auto}
+.tile{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:60px;font-size:22px;position:relative}
+.tile small{font-size:11px;color:#ccccdc}.tile svg.spark{position:absolute;inset:auto 0 0;width:100%;height:35%;opacity:.3}
+.tile svg.arc{width:100%;max-height:100%}
+.bar{display:grid;grid-template-columns:60px 1fr 60px;gap:6px;align-items:center;flex:1;width:100%}.bar span{height:14px;background:#22252b}.bar span i{display:block;height:100%}
+.scroll{overflow:auto;flex:1}.data th,.data td{border-bottom:1px solid #2a2c33;padding:6px}
+.msg{margin:auto;color:#8e8ea0}.err{color:#f2495c}
+#tip{position:fixed;pointer-events:none;background:#22252b;border:1px solid #444;padding:6px 8px;border-radius:4px;z-index:9;max-width:420px}
+@media(max-width:800px){.grid{display:flex;flex-direction:column}.panel{height:260px;flex:none}}
+.legend.inline tr{display:inline-block;margin-right:10px}.legend.inline tr:first-child{display:none}
+.pie{flex:1;min-height:0;display:flex;gap:8px}.pie svg{flex:1;min-width:0;max-height:100%}.pie .scroll{flex:1}.pie td{padding:2px 6px;text-align:right}.pie td:first-child{text-align:left}canvas.chart{width:100%}
