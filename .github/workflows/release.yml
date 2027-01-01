@@ -45,7 +45,7 @@ jobs:
         if: matrix.archive == 'tar.gz'
         run: |
           cd target/${{ matrix.target }}/release
-          tar czf ../../../-${{ github.ref_name }}-${{ matrix.target }}.tar.gz promlite
+          tar czf ../../../promlite-${{ github.ref_name }}-${{ matrix.target }}.tar.gz promlite
           cd -
 
       - name: Package (windows)
