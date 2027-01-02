@@ -7,10 +7,10 @@ pub struct Target { pub job: String, pub url: String, #[serde(default)] pub labe
 
 #[derive(Deserialize)]
 #[serde(default)]
-pub struct Config { pub listen: String, pub scrape_interval_secs: u64, pub retention_secs: u64, pub max_series: usize, pub dashboards_dir: String, pub targets: Vec<Target> }
+pub struct Config { pub listen: String, pub scrape_interval_secs: u64, pub retention_secs: u64, pub max_series: usize, pub dashboards_dir: String, pub base_path: String, pub targets: Vec<Target> }
 
 impl Default for Config {
-    fn default() -> Self { Config { listen: "0.0.0.0:9090".into(), scrape_interval_secs: 15, retention_secs: 21_600, max_series: 50_000, dashboards_dir: "deploy/grafana/dashboards".into(), targets: vec![] } }
+    fn default() -> Self { Config { listen: "0.0.0.0:9090".into(), scrape_interval_secs: 15, retention_secs: 21_600, max_series: 50_000, dashboards_dir: "deploy/grafana/dashboards".into(), base_path: String::new(), targets: vec![] } }
 }
 
 /// Parse one line of the text exposition format.

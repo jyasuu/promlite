@@ -59,7 +59,7 @@ pub fn check(d: &Value, db: &Db, vars: &[(&str, &str)]) -> (Vec<(String, String,
     (ok, bad)
 }
 
-const PANELS: &[&str] = &["row", "timeseries", "stat", "gauge", "bargauge", "table", "piechart", "heatmap"];
+const PANELS: &[&str] = &["row", "timeseries", "stat", "gauge", "bargauge", "table", "text", "piechart", "grafana-piechart-panel", "heatmap", "status-history", "graph", "singlestat", "table-old"];
 const TRANSFORMS: &[&str] = &["organize", "merge", "seriesToColumns", "joinByField", "renameByRegex", "filterFieldsByName", "reduce"];
 
 /// Panels the built-in UI cannot render faithfully.

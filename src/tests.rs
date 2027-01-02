@@ -77,3 +77,11 @@ fn quantile_and_labels() {
     assert_eq!(run(r#"label_replace(h_bucket{le="0.1"}, "b", "p/$1", "a", "(.*)")"#)[0].0["b"], "p/x");
     assert_eq!(run(r#"label_join(h_bucket{le="0.1"}, "j", "-", "a", "le")"#)[0].0["j"], "x-0.1");
 }
+
+#[test]
+fn sort_functions() {
+    let run = |s: &str| q(s).into_iter().map(|(l, x)| (l.get("cpu").cloned().unwrap_or_default(), x)).collect::<Vec<_>>();
+    assert_eq!(run("sort(c)"), vec![("0".into(), 120.0), ("1".into(), 240.0)]);
+    assert_eq!(run("sort_desc(c)"), vec![("1".into(), 240.0), ("0".into(), 120.0)]);
+    assert_eq!(run("sort_by_label_desc(c, \"cpu\")")[0].0, "1");
+}

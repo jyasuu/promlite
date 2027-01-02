@@ -3,7 +3,7 @@ use axum::{extract::Path, http::{header, StatusCode}, response::IntoResponse, ro
 use serde_json::{json, Value};
 use std::{path::PathBuf, sync::Arc};
 
-fn read(dir: &std::path::Path) -> Vec<(String, Value)> {
+pub fn read(dir: &std::path::Path) -> Vec<(String, Value)> {
     let mut out: Vec<(String, Value)> = std::fs::read_dir(dir).into_iter().flatten().flatten()
         .map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "json"))
         .filter_map(|p| Some((p.file_stem()?.to_str()?.to_string(), serde_json::from_str(&std::fs::read_to_string(&p).ok()?).ok()?)))
@@ -16,11 +16,26 @@ fn asset(kind: &'static str, body: &'static str) -> axum::routing::MethodRouter 
     get(move || async move { ([(header::CONTENT_TYPE, kind)], body) })
 }
 
+pub fn index() -> axum::routing::MethodRouter {
+    // Relative asset URLs resolve against the page path; served at
+    // {base} without a trailing slash they would escape the prefix,
+    // so pin them with a <base> element in that case.
+    get(|axum::extract::OriginalUri(uri): axum::extract::OriginalUri| async move {
+        let html = include_str!("../web/index.html");
+        let path = uri.path();
+        let body = if path.len() > 1 && !path.ends_with('/') {
+            let seg = path.rsplit('/').next().unwrap_or("");
+            html.replacen("<title>", &format!("<base href=\"{seg}/\"><title>"), 1)
+        } else { html.to_string() };
+        ([(header::CONTENT_TYPE, "text/html; charset=utf-8")], body)
+    })
+}
+
 pub fn router(dir: PathBuf) -> Router {
     let dir = Arc::new(dir);
     let list_dir = dir.clone();
     Router::new()
-        .route("/", asset("text/html; charset=utf-8", include_str!("../web/index.html")))
+        .route("/", index())
         .route("/app.js", asset("text/javascript", include_str!("../web/app.js")))
         .route("/style.css", asset("text/css", include_str!("../web/style.css")))
         .route("/uplot.js", asset("text/javascript", include_str!("../web/vendor/uPlot.iife.min.js")))

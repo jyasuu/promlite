@@ -5,6 +5,6 @@ max_series: 50000
 dashboards_dir: /etc/dashboards
 targets:
   - job: promlite
-    url: http://promlite:9090/metrics
+    url: http://localhost:9090/metrics
   - job: node
     url: http://node-exporter:9100/metrics

@@ -1,0 +1,11 @@
+listen: 0.0.0.0:9090
+scrape_interval_secs: 15
+retention_secs: 21600
+max_series: 50000
+dashboards_dir: dashboards
+targets:
+  - job: promlite
+    url: http://localhost:9090/metrics
+  # Uncomment to scrape a node_exporter (e.g. on a Linux host):
+  # - job: node
+  #   url: http://localhost:9100/metrics

@@ -41,18 +41,26 @@ jobs:
       - name: Build release binary
         run: cargo build --release --locked --target ${{ matrix.target }}
 
+      # Ship config + bundled dashboards alongside the binary, so the
+      # archive runs as-is: ./promlite serve config.yaml
       - name: Package (unix)
         if: matrix.archive == 'tar.gz'
         run: |
-          cd target/${{ matrix.target }}/release
-          tar czf ../../../promlite-${{ github.ref_name }}-${{ matrix.target }}.tar.gz promlite
-          cd -
+          mkdir -p dist/dashboards
+          cp target/${{ matrix.target }}/release/promlite dist/
+          cp deploy/standalone-config.yaml dist/config.yaml
+          cp deploy/grafana/dashboards/*.json dist/dashboards/
+          tar czf promlite-${{ github.ref_name }}-${{ matrix.target }}.tar.gz -C dist promlite config.yaml dashboards
 
       - name: Package (windows)
         if: matrix.archive == 'zip'
         shell: pwsh
         run: |
-          Compress-Archive -Path "target/${{ matrix.target }}/release/promlite.exe" -DestinationPath "promlite-${{ github.ref_name }}-${{ matrix.target }}.zip"
+          New-Item -ItemType Directory -Force dist/dashboards | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/promlite.exe" dist/
+          Copy-Item deploy/standalone-config.yaml dist/config.yaml
+          Copy-Item deploy/grafana/dashboards/*.json dist/dashboards/
+          Compress-Archive -Path dist/* -DestinationPath "promlite-${{ github.ref_name }}-${{ matrix.target }}.zip"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

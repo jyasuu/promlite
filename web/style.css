@@ -21,4 +21,15 @@ h2{font-size:14px;font-weight:500;margin:10px 0 6px;cursor:pointer}
 #tip{position:fixed;pointer-events:none;background:#22252b;border:1px solid #444;padding:6px 8px;border-radius:4px;z-index:9;max-width:420px}
 @media(max-width:800px){.grid{display:flex;flex-direction:column}.panel{height:260px;flex:none}}
 .legend.inline tr{display:inline-block;margin-right:10px}.legend.inline tr:first-child{display:none}
-.pie{flex:1;min-height:0;display:flex;gap:8px}.pie svg{flex:1;min-width:0;max-height:100%}.pie .scroll{flex:1}.pie td{padding:2px 6px;text-align:right}.pie td:first-child{text-align:left}canvas.chart{width:100%}
+details.multi{display:inline-block;position:relative}details.multi summary{background:#181b1f;border:1px solid #34363d;border-radius:3px;padding:5px 7px;cursor:pointer;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.multi-menu{position:absolute;z-index:10;background:#22252b;border:1px solid #444;border-radius:4px;padding:6px;max-height:260px;overflow:auto;min-width:160px}
+.multi-menu label{display:block;margin:2px 0;white-space:nowrap}
+input{background:#181b1f;color:inherit;border:1px solid #34363d;border-radius:3px;padding:5px 7px}
+.text-panel{overflow:auto;padding:4px 8px}.text-panel a{color:#6e9fff}
+.pie-wrap{display:flex;align-items:center;gap:12px;flex:1;min-height:0}.pie{height:100%;width:auto;max-width:55%;flex:none}
+.heatmap{display:flex;gap:6px;flex:1;min-height:0}.heatmap-y{display:flex;flex-direction:column;justify-content:space-between;text-align:right;color:#8e8ea0;font-size:10px;padding-bottom:16px}
+.heatmap-main{flex:1;display:flex;flex-direction:column;min-width:0}.heatmap canvas{flex:1;width:100%;min-height:0}
+.heatmap-x{color:#8e8ea0;font-size:10px;padding-top:2px}
+.status-history{overflow:auto;flex:1}.status-row{display:flex;gap:8px;align-items:center;margin:3px 0}
+.status-name{width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.status-cells{flex:1;display:flex;gap:1px}.status-cells i{flex:1;height:16px;min-width:2px}

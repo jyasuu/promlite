@@ -125,3 +125,29 @@ pub fn router(db: Shared) -> Router {
         .route("/-/healthy", get(|| async { "ok" }))
         .with_state(db)
 }
+
+/// MCP tool entry point: same evaluation as the HTTP API, args as JSON.
+pub fn mcp_query(db: &Db, tool: &str, args: &Value) -> Result<Value> {
+    let mut p: Vec<(String, String)> = Vec::new();
+    for k in ["query", "step"] {
+        if let Some(v) = args[k].as_str() { p.push((k.into(), v.into())); }
+    }
+    for k in ["time", "start", "end"] {
+        if let Some(v) = args[k].as_f64() { p.push((k.into(), v.to_string())); }
+    }
+    for m in args["match"].as_array().into_iter().flatten() {
+        if let Some(m) = m.as_str() { p.push(("match[]".into(), m.into())); }
+    }
+    let p = Params(p);
+    match tool {
+        "query" => timed(instant, db, &p),
+        "query_range" => timed(range, db, &p),
+        "series" => Ok(json!(matching(db, &p)?.iter().map(|l| (**l).clone()).collect::<Vec<_>>())),
+        "labels" => Ok(json!(matching(db, &p)?.iter().flat_map(|l| l.keys().cloned()).collect::<BTreeSet<_>>())),
+        "label_values" => {
+            let name = args["label"].as_str().ok_or_else(|| anyhow!("missing label"))?;
+            Ok(json!(matching(db, &p)?.iter().filter_map(|l| l.get(name).cloned()).collect::<BTreeSet<_>>()))
+        }
+        _ => bail!("unknown tool: {tool}"),
+    }
+}

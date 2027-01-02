@@ -60,3 +60,13 @@ Rendered with a visible placeholder or badge, never silently blank:
 - Per-panel `timeFrom`/`timeShift`/`maxDataPoints` are ignored; query step
   is derived from the selected range.
 - PromQL subqueries, `@` modifier and native histograms (see README).
+
+## Top 20 by downloads (2027-01-01)
+
+The 20 most-downloaded Prometheus dashboards on grafana.com (1860, 14584,
+9614, 7645, 7636, 14981, 7639, 7630, 13659, 10991, 12239, 11350, 11829,
+11352, 15661, 11340, 2583, 10441, 14798, 4701), rows expanded, every panel
+queried against synthetic exporter data derived from the dashboards' own
+queries: 495/495 panels rendered, 0 query errors, 0 unsupported placeholders,
+0 page crashes. Remaining "No data" panels are label mismatches in the
+synthetic data (e.g. ArgoCD filters on `job`, which scrape overwrites).

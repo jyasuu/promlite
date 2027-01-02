@@ -107,7 +107,7 @@ fn range_fn(name: &str, w: &[(i64, f64)], t: i64, range: i64) -> Option<f64> {
 pub fn parse(q: &str) -> Result<Expr> { parser::parse(q).map_err(|e| anyhow!(e)) }
 
 const RANGE_FNS: &[&str] = &["rate", "irate", "increase", "delta", "avg_over_time", "sum_over_time", "max_over_time", "min_over_time", "count_over_time"];
-const FNS: &[&str] = &["time", "vector", "scalar", "abs", "ceil", "floor", "round", "clamp_min", "clamp_max", "histogram_quantile", "label_replace", "label_join"];
+const FNS: &[&str] = &["time", "vector", "scalar", "abs", "ceil", "floor", "round", "clamp_min", "clamp_max", "histogram_quantile", "label_replace", "label_join", "sort", "sort_desc", "sort_by_label", "sort_by_label_desc"];
 const AGGS: &[&str] = &["sum", "avg", "min", "max", "count", "topk", "bottomk"];
 const OPS: &[&str] = &["+", "-", "*", "/", "%", "^", "==", "!=", ">", "<", ">=", "<=", "and", "or", "unless"];
 
@@ -209,6 +209,22 @@ fn call(db: &Db, c: &parser::Call, t: i64) -> Result<Val> {
         "round" => map(&f64::round),
         "clamp_min" => { let m = scalar(db, arg(1)?, t)?; map(&|v| v.max(m)) }
         "clamp_max" => { let m = scalar(db, arg(1)?, t)?; map(&|v| v.min(m)) }
+        "sort" | "sort_desc" => {
+            let mut v = vector(db, arg(0)?, t)?;
+            v.sort_by(|a, b| a.1.total_cmp(&b.1));
+            if name == "sort_desc" { v.reverse(); }
+            Ok(Val::Vector(v))
+        }
+        "sort_by_label" | "sort_by_label_desc" => {
+            let labels: Vec<String> = (1..args.len()).map(|i| match eval(db, arg(i)?, t)? {
+                Val::Str(s) => Ok(s), _ => bail!("{name}: expected string label"),
+            }).collect::<Result<_>>()?;
+            let mut v = vector(db, arg(0)?, t)?;
+            v.sort_by(|a, b| labels.iter().map(|l| a.0.get(l).cmp(&b.0.get(l)))
+                .find(|o| *o != std::cmp::Ordering::Equal).unwrap_or(std::cmp::Ordering::Equal));
+            if name == "sort_by_label_desc" { v.reverse(); }
+            Ok(Val::Vector(v))
+        }
         "histogram_quantile" => {
             let q = scalar(db, arg(0)?, t)?;
             Ok(Val::Vector(histogram_quantile(q, vector(db, arg(1)?, t)?)))
